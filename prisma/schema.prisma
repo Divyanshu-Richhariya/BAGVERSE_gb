@@ -1,0 +1,562 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/* =========================
+   ENUMS
+========================= */
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  B2C_CUSTOMER
+  B2B_CUSTOMER
+}
+
+enum OrganizationType {
+  CoachingInstitute
+  School
+  CollegeUniversity
+  Corporate
+  NGO
+  RetailerDistributor
+  EventOther
+}
+
+enum CustomerType {
+  B2C
+  B2B
+}
+
+enum OrderStatus {
+  OrderPlaced
+  PaymentConfirmed
+  Processing
+  Packed
+  Dispatched
+  InTransit
+  Delivered
+  Cancelled
+  Returned
+}
+
+enum B2BProductionStatus {
+  Quotation
+  Approved
+  AdvanceReceived
+  Production
+  QualityCheck
+  Packed
+  Dispatched
+  Delivered
+}
+
+enum PaymentMethod {
+  Razorpay
+  UPI
+  CreditCard
+  DebitCard
+  NetBanking
+  CorporatePO
+  BankTransfer
+  COD
+}
+
+enum PaymentStatus {
+  PAID
+  ADVANCE_PAID
+  PENDING
+  FAILED
+  REFUNDED
+}
+
+enum QuoteStatus {
+  New
+  UnderReview
+  QuotationSent
+  Negotiation
+  Accepted
+  Rejected
+  ConvertedToOrder
+}
+
+enum TicketUserType {
+  B2C
+  B2B
+}
+
+enum TicketCategory {
+  GeneralEnquiry
+  OrderIssue
+  PaymentIssue
+  ProductEnquiry
+  BulkOrderEnquiry
+  CustomizationEnquiry
+}
+
+enum TicketStatus {
+  Open
+  InProgress
+  Resolved
+  Closed
+}
+
+enum TicketPriority {
+  Low
+  Medium
+  High
+}
+
+enum SenderRole {
+  CUSTOMER
+  ADMIN
+}
+
+enum CouponDiscountType {
+  percentage
+  fixed
+}
+
+enum CouponApplicableFor {
+  ALL
+  B2C
+  B2B
+}
+
+enum NotificationType {
+  NEW_ORDER
+  NEW_QUOTE
+  QUOTE_ACCEPTED
+  PAYMENT_RECEIVED
+  LOW_STOCK
+  NEW_USER
+  NEW_TICKET
+}
+
+/* =========================
+   USER
+========================= */
+
+model User {
+  id               String    @id
+  name             String
+  email            String    @unique
+  phone            String
+  role             UserRole
+  passwordHash     String?
+  organizationId   String?
+  organizationName String?
+  gstNumber        String?
+  addresses        Json
+  createdAt        DateTime
+  lastLogin        DateTime?
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  orders         Order[]
+  quotations     Quotation[]
+  supportTickets SupportTicket[]
+  reviews        Review[]
+
+  createdNotifications AdminNotification[] @relation("NotificationCreator")
+
+  @@index([organizationId])
+  @@index([role])
+}
+
+/* =========================
+   ORGANIZATION
+========================= */
+
+model Organization {
+  id                 String           @id
+  name               String
+  type               OrganizationType
+  contactPerson      String
+  email              String
+  phone              String
+  gstNumber          String?
+  billingAddress     Json
+  shippingAddress    Json
+  website            String?
+  logoUrl            String?
+  verified           Boolean          @default(false)
+  totalOrdersCount   Int              @default(0)
+  totalBusinessValue Float            @default(0)
+  createdAt          DateTime
+
+  users      User[]
+  orders     Order[]
+  quotations Quotation[]
+
+  @@index([email])
+  @@index([gstNumber])
+}
+
+/* =========================
+   CATEGORY
+========================= */
+
+model Category {
+  id          String   @id
+  name        String
+  slug        String   @unique
+  description String
+  image       String
+  itemCount   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  products Product[]
+
+  @@index([isActive])
+}
+
+/* =========================
+   PRODUCT
+========================= */
+
+model Product {
+  id                              String   @id
+  sku                             String   @unique
+  name                            String
+  slug                            String   @unique
+  category                        String
+  categoryId                      String
+  shortDescription                String
+  description                     String
+  features                        Json
+  specifications                  Json
+  images                          Json
+  colors                          Json
+  sizes                           Json
+  b2cPrice                        Float
+  b2cDiscountPrice                Float
+  b2bPricingSlabs                 Json
+  moqB2C                          Int
+  moqB2B                          Int
+  stock                           Int
+  lowStockThreshold               Int
+  isCustomizable                  Boolean
+  customPrintingOptions           Json
+  approxCustomizationCostPerUnit  Float
+  isFeatured                      Boolean
+  isBestSeller                    Boolean
+  isActive                        Boolean
+  rating                          Float
+  reviewCount                     Int
+  createdAt                       DateTime
+
+  categoryRef Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  orderItems OrderItem[]
+  quotations Quotation[]
+  reviews    Review[]
+
+  @@index([categoryId])
+  @@index([isActive])
+  @@index([isFeatured])
+  @@index([isBestSeller])
+}
+
+/* =========================
+   ORDERS
+========================= */
+
+model Order {
+  id               String              @id
+  orderNumber      String              @unique
+  userId           String
+  customerName     String
+  customerEmail    String
+  customerPhone    String
+  customerType     CustomerType
+
+  organizationId   String?
+  organizationName String?
+  organizationType String?
+  gstNumber        String?
+
+  pricing          Json
+  paymentMethod    PaymentMethod
+  paymentStatus    PaymentStatus
+  transactionId    String?
+  paidAt           DateTime?
+
+  shippingAddress  Json
+  billingAddress   Json
+
+  orderStatus      OrderStatus
+  productionStatus B2BProductionStatus?
+
+  tracking         Json
+  timeline         Json
+
+  quotationId      String? @unique
+  customerNotes    String?
+  adminNotes       String?
+
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  items     OrderItem[]
+  quotation Quotation? @relation("QuotationOrder", fields: [quotationId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([organizationId])
+  @@index([orderStatus])
+  @@index([paymentStatus])
+  @@index([customerType])
+  @@index([createdAt])
+}
+
+/* =========================
+   ORDER ITEMS
+========================= */
+
+model OrderItem {
+  id                   String   @id @default(cuid())
+  orderId              String
+  productId            String
+
+  productName          String
+  productImage         String
+  sku                  String
+
+  unitPrice             Float
+  quantity              Int
+  total                 Float
+
+  color                 String?
+  size                  String?
+  isCustomized          Boolean  @default(false)
+  customizationDetails  Json?
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+/* =========================
+   QUOTATIONS
+========================= */
+
+model Quotation {
+  id                       String      @id
+  quoteNumber              String      @unique
+
+  userId                   String?
+  organizationId           String?
+
+  organizationName         String
+  organizationType         String
+  contactPerson            String
+  email                    String
+  phone                    String
+  gstNumber                String?
+
+  productId                String
+  productName              String
+  productImage             String
+  productSku               String
+
+  requestedQuantity        Int
+  selectedColor            String?
+  selectedSize             String?
+
+  requiredDeliveryDate     DateTime
+  deliveryLocation         Json
+  customization            Json
+
+  quoteStatus              QuoteStatus
+
+  pricingBreakdown         Json?
+  validityDate             DateTime?
+  paymentTerms             String?
+  estimatedProductionDays  Int?
+  estimatedDeliveryDate   DateTime?
+
+  adminRemarks             String?
+  customerNegotiationNotes String?
+
+  orderId                  String?
+
+  createdAt                DateTime
+  updatedAt                DateTime
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  product      Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  order Order? @relation("QuotationOrder")
+
+  @@index([userId])
+  @@index([organizationId])
+  @@index([productId])
+  @@index([quoteStatus])
+}
+
+/* =========================
+   SUPPORT TICKETS
+========================= */
+
+model SupportTicket {
+  id             String         @id
+  ticketNumber   String         @unique
+
+  userId         String
+  userName       String
+  userEmail      String
+  userType       TicketUserType
+
+  category       TicketCategory
+  subject        String
+  message        String
+
+  relatedOrderId String?
+
+  status         TicketStatus
+  priority       TicketPriority
+
+  replies        Json
+
+  createdAt      DateTime
+  updatedAt      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([status])
+  @@index([priority])
+}
+
+/* =========================
+   REVIEWS
+========================= */
+
+model Review {
+  id               String   @id
+  productId        String
+  userId           String
+
+  userName         String
+  rating           Int
+  title            String
+  comment          String
+  verifiedPurchase Boolean
+
+  createdAt        DateTime
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([productId])
+  @@index([userId])
+}
+
+/* =========================
+   COUPONS
+========================= */
+
+model Coupon {
+  id             String              @id
+  code           String              @unique
+  description    String
+  discountType   CouponDiscountType
+  discountValue  Float
+  minOrderValue  Float
+  maxDiscount    Float?
+  validUntil     DateTime
+  applicableFor  CouponApplicableFor
+  usageCount     Int                 @default(0)
+  isActive       Boolean             @default(true)
+
+  @@index([isActive])
+  @@index([validUntil])
+}
+
+/* =========================
+   WEBSITE SETTINGS
+========================= */
+
+model WebsiteSettings {
+  id                       String   @id @default("main")
+
+  companyName              String
+  tagline                  String
+  logo                     String
+
+  email                    String
+  supportEmail             String
+  salesEmail               String
+
+  phone                    String
+  whatsapp                 String
+
+  address                  String
+  city                     String
+  state                    String
+  pincode                  String
+
+  gstNumber                String
+  panNumber                String
+  cinNumber                String
+
+  bankDetails              Json
+
+  businessHours            String
+
+  freeShippingThresholdB2C Float
+  standardShippingFeeB2C   Float
+  defaultGstPercent        Float
+
+  socialLinks              Json
+  bannerAlert              Json
+
+  updatedAt                DateTime @updatedAt
+}
+
+/* =========================
+   ADMIN NOTIFICATIONS
+========================= */
+
+model AdminNotification {
+  id          String           @id
+  type        NotificationType
+  title       String
+  message     String
+  linkUrl     String
+  read        Boolean          @default(false)
+  timestamp   DateTime
+
+  createdById String?
+  createdBy   User? @relation("NotificationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([read])
+  @@index([timestamp])
+}
+
+/* =========================
+   EMAIL LOGS
+========================= */
+
+model EmailLog {
+  id             String   @id
+  to             String
+  subject        String
+  templateType   String
+  contentSummary String
+  sentAt         DateTime
+
+  @@index([sentAt])
+}

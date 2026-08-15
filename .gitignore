@@ -6,3 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+
+/src/generated/prisma
+
+# Local AI / development tooling
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
