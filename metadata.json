@@ -1,0 +1,6 @@
+{
+  "name": "GB Pvt. Limited - Bag E-Commerce Platform",
+  "description": "Full-stack B2C & B2B Bag Manufacturing & E-Commerce Platform for individual buyers, coaching institutes, schools, and corporate bulk orders with custom branding and centralized owner dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
